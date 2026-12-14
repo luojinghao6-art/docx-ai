@@ -217,6 +217,7 @@ try {
     p.id = `extra-${i}`;
     bigDoc.sections[0].blocks.push(p);
   }
+  fs.mkdirSync(path.dirname(bigDocPath), { recursive: true });
   fs.writeFileSync(bigDocPath, Buffer.from(writeDocx(baseParsed, bigDoc)));
   const bigOpen = await local.tool('doc_open', { path: path.relative(ROOT, bigDocPath).replaceAll('\\', '/') });
   check('打开 >20 块的临时文档', () => assert.equal(bigOpen.isError, false, bigOpen.text));

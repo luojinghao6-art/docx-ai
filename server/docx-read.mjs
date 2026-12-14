@@ -1099,6 +1099,14 @@ function parseTable(node, id, ctx) {
   }
 
   const block = { id, type: 'table', rows };
+  // <w:tblGrid> 是列宽的权威来源；不读它前端只能等宽兜底。
+  const gridNode = directChild(node, 'w:tblGrid');
+  if (gridNode) {
+    const widths = childrenNamed(gridNode, 'w:gridCol')
+      .map((g) => numAttr(g, 'w:w'))
+      .filter((v) => v != null && v > 0);
+    if (widths.length) block.grid = widths;
+  }
   const tblPr = directChild(node, 'w:tblPr');
   if (tblPr) {
     const tblW = directChild(tblPr, 'w:tblW');

@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-12-14（第二轮）— 按审查报告修 5 类问题
+
+### 1. 图文混排段落单独删图/删文不再误删整段
+
+同一个 `<w:p>` 里的正文和 `<w:drawing>` 会拆成 para + image 两个块、共用一段区间。
+以前只删其中一个时，合并阶段会把整段 XML 抹成空串，未改动的另一半跟着丢。现在合并前
+先看同区间还有哪些块在新文档里活着：只删图就保留正文并剥掉 drawing/pict，只删文就
+保留图片段落，两个都删才真正删掉区间。回归见 `test-image` 第 5 节。
+
+### 2. 表格列宽与合并单元格接进排版
+
+- `docx-read` 解析 `<w:tblGrid>` 写进 `block.grid`（列宽权威来源）。
+- 布局层 `columnWidths` 支持 `grid`；没有时按第一行 `tcW` + `gridSpan` 分摊，
+  Word 表格不再退化成等宽。
+- `placeTable` 支持 `gridSpan` 横向跨列（宽度累加）与 `vMerge`
+  （continue 不重复绘制，restart 高度覆盖连续行）。
+- 已知限制：合并单元格跨页时按整块高度绘制，不拆页。
+
+### 3. `test-mcp-quality` 先建 `corpus/_mcp_test/` 再写文件
+
+干净克隆里该目录不存在，写临时文档会 ENOENT。
+
+### 4. 安全细节
+
+- `server/index.mjs`：Origin 白名单只认实际绑定端口。端口回退到 7789 时不再放行
+  7788 的 Origin（那可能是另一个实例）。
+- `server/zip.mjs`：解压以中央目录的 compression method 为准（method=0 的 stored
+  不再被本地头覆盖）；新增 CRC32 校验，损坏的 docx/xlsx 在解压阶段直接报错。
+
+### 5. 工程卫生
+
+- 清掉源码里的粗口注释与异常消息。
+- `package.json` 补 `test` / `package:portable` 脚本与 Playwright devDependency；
+  README 写明 e2e 需要 Playwright。
+- `test/all.mjs` 把 6 个依赖浏览器的套件拆到 `UNIT_BROWSER`（运行环境不变，仅分组清晰）。
+
 ## 2026-12-14 — 性能断言改成本机基线，修 4 套 flaky
 
 不改工具契约、不改返回字段，只动 `test/`。

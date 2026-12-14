@@ -785,30 +785,54 @@ function extractGrid(block) {
   });
 }
 
-function columnWidths(block, width) {
+function logicalColCount(block) {
   const rows = Array.isArray(block.rows) ? block.rows : [];
   let n = 0;
-  for (const row of rows) n = Math.max(n, Array.isArray(row) ? row.length : 0);
-  n = Math.max(1, n);
+  for (const row of rows) {
+    if (!Array.isArray(row)) continue;
+    let c = 0;
+    for (const cell of row) c += Math.max(1, Number(cell && cell.gridSpan) || 1);
+    n = Math.max(n, c);
+  }
+  return Math.max(1, n);
+}
+
+function columnWidths(block, width) {
+  const rows = Array.isArray(block.rows) ? block.rows : [];
+  const n = logicalColCount(block);
 
   let px = null;
+  // 1) <w:tblGrid> 是权威列宽（twip）
   const grid = extractGrid(block);
   if (grid && grid.length) {
-    px = grid.map((v) => (v > 0 ? twipToPx(v) : 0));
-    if (px.length !== n) {
-      const avg = width / n;
-      px = Array.from({ length: n }, (_, i) => px[i] || avg);
-    }
-  } else {
-    const first = rows[0] || [];
-    const cw = first.map((c) => twipToPx(Number(c && (c.width != null ? c.width : c.w)) || 0));
-    if (cw.length === n && cw.some((v) => v > 0) && cw.every((v) => v > 0)) {
-      px = cw;
-    }
+    px = Array.from({ length: n }, (_, i) => {
+      const v = grid[i];
+      return v > 0 ? twipToPx(v) : 0;
+    });
   }
 
-  if (!px || !px.length || !px.some((v) => v > 0)) {
+  // 2) 没有 tblGrid：用第一行单元格的 tcW，按 gridSpan 均摊到逻辑列
+  if (!px) {
+    const first = rows[0] || [];
+    const out = [];
+    for (const cell of first) {
+      const span = Math.max(1, Number(cell && cell.gridSpan) || 1);
+      const raw = cell && (cell.tcW != null ? cell.tcW
+        : (cell.width != null ? cell.width : cell.w));
+      const w = twipToPx(Number(raw) || 0);
+      const each = w > 0 ? w / span : 0;
+      for (let k = 0; k < span && out.length < n; k += 1) out.push(each);
+    }
+    while (out.length < n) out.push(0);
+    px = out;
+  }
+
+  if (!px.some((v) => v > 0)) {
     px = Array.from({ length: n }, () => width / n);
+  } else if (px.some((v) => !(v > 0))) {
+    const known = px.filter((v) => v > 0);
+    const avg = known.reduce((a, b) => a + b, 0) / known.length;
+    px = px.map((v) => (v > 0 ? v : avg));
   }
 
   const sum = px.reduce((a, b) => a + b, 0);
@@ -1265,24 +1289,67 @@ export function layoutDocument(doc, opts = {}) {
   const placeTable = (block, width) => {
     const rows = Array.isArray(block.rows) ? block.rows : [];
     const cols = columnWidths(block, width);
+    const totalCols = cols.length;
+    const colOffsets = [];
+    {
+      let acc = 0;
+      for (let i = 0; i < totalCols; i += 1) { colOffsets.push(acc); acc += cols[i]; }
+    }
     const tableWidth = cols.reduce((a, b) => a + b, 0);
     const padX = 5;
     const padY = 3;
 
-    let blockPage = null;
-    let blockY = null;
-    let totalH = 0;
-
-    for (const row of rows) {
+    // 1) 每行按 gridSpan 展开成槽位；vMerge=continue 的槽位稍后交给上方 restart
+    const layoutRows = rows.map((row) => {
       const cells = Array.isArray(row) ? row : [];
+      const slots = [];
+      let col = 0;
+      for (const cell of cells) {
+        const span = Math.min(
+          Math.max(1, Number(cell && cell.gridSpan) || 1),
+          Math.max(1, totalCols - col),
+        );
+        slots.push({
+          cell: cell || {},
+          col,
+          span,
+          vMerge: cell && cell.vMerge ? String(cell.vMerge) : null,
+          rowSpan: 1,
+        });
+        col += span;
+      }
+      return slots;
+    });
 
-      // 先量出这一行的高度
-      const cellData = [];
-      for (let c = 0; c < cols.length; c += 1) {
-        const cell = cells[c] || {};
-        const innerW = Math.max(1, cols[c] - padX * 2);
+    // 2) restart 向下吸收连续的 continue
+    for (let ri = 0; ri < layoutRows.length; ri += 1) {
+      for (const slot of layoutRows[ri]) {
+        if (slot.vMerge !== 'restart') continue;
+        let last = ri;
+        for (let rj = ri + 1; rj < layoutRows.length; rj += 1) {
+          const below = layoutRows[rj].find((x) => x.col === slot.col);
+          if (below && below.vMerge === 'continue') last = rj;
+          else break;
+        }
+        slot.rowSpan = last - ri + 1;
+      }
+    }
+
+    // 3) 先量好每行高度（跨列单元格按合并后的宽度换行）
+    const rowHeights = [];
+    const rowParts = [];
+    for (const slots of layoutRows) {
+      let maxH = 0;
+      const parts = [];
+      for (const slot of slots) {
+        if (slot.vMerge === 'continue') { parts.push(null); continue; }
+        let innerW = 0;
+        for (let k = 0; k < slot.span; k += 1) innerW += cols[slot.col + k] || 0;
+        innerW = Math.max(1, innerW - padX * 2);
+
+        const cell = slot.cell;
         const blocks = Array.isArray(cell.blocks) ? cell.blocks : Array.isArray(cell) ? cell : [];
-        const parts = [];
+        const cellParts = [];
         let h = 0;
 
         for (const cb of blocks) {
@@ -1292,7 +1359,7 @@ export function layoutDocument(doc, opts = {}) {
             const built = buildParaLinesCached(doc, cb, innerW, o);
             let ph = built.spaceBefore + built.spaceAfter;
             for (const ln of built.lines) ph += ln.height;
-            parts.push({ block: cb, built });
+            cellParts.push({ block: cb, built });
             h += ph;
           } else if (cb.type === 'image') {
             let iw = emuToPx(Number(cb.width) || 0);
@@ -1303,48 +1370,61 @@ export function layoutDocument(doc, opts = {}) {
             }
             if (!(iw > 0)) iw = Math.min(innerW, 20);
             if (!(ih > 0)) ih = iw * 0.75;
-            parts.push({ block: cb, image: true, iw, ih });
+            cellParts.push({ block: cb, image: true, iw, ih });
             h += ih;
           }
         }
 
-        cellData.push({ parts, h });
+        maxH = Math.max(maxH, h);
+        parts.push({ slot, parts: cellParts, h });
       }
+      rowHeights.push(maxH + padY * 2);
+      rowParts.push(parts);
+    }
 
-      let contentH = 0;
-      for (const cd of cellData) contentH = Math.max(contentH, cd.h);
-      const rowH = contentH + padY * 2;
+    // 4) 逐行分页并绘制；restart 单元格高度取跨行总和
+    let blockPage = null;
+    let blockY = null;
+    let totalH = 0;
 
-      if (state.hasContent && state.y + rowH > state.contentBottom + EPS) {
-        newPage();
-      }
-
+    for (let ri = 0; ri < layoutRows.length; ri += 1) {
+      const rowH = rowHeights[ri];
+      if (state.hasContent && state.y + rowH > state.contentBottom + EPS) newPage();
       if (blockPage === null) {
         blockPage = state.page.index;
         blockY = state.y;
       }
+      const rowY = state.y;
 
-      let cx = state.left;
-      for (let c = 0; c < cols.length; c += 1) {
-        const colW = cols[c];
+      for (const p of rowParts[ri]) {
+        if (!p) continue; // vMerge continue：不重复绘制，交给上面的 restart
+        const { slot, parts: cellParts } = p;
+        const cx = state.left + colOffsets[slot.col];
+        let cw = 0;
+        for (let k = 0; k < slot.span; k += 1) cw += cols[slot.col + k] || 0;
 
-        // 边框：每个单元格一个 rect item
+        let cellH = rowH;
+        if (slot.vMerge === 'restart' && slot.rowSpan > 1) {
+          cellH = 0;
+          for (let k = 0; k < slot.rowSpan && ri + k < rowHeights.length; k += 1) {
+            cellH += rowHeights[ri + k];
+          }
+        }
+
         state.page.items.push({
           kind: 'rect',
           x: cx,
-          y: state.y,
-          w: colW,
-          h: rowH,
+          y: rowY,
+          w: cw,
+          h: cellH,
           strokeWidth: 1,
           stroke: '000000',
           fill: null,
           blockId: block.id,
         });
 
-        const cd = cellData[c];
-        let iy = state.y + padY;
-
-        for (const part of cd.parts) {
+        let iy = rowY + padY;
+        for (const part of cellParts) {
           if (part.image) {
             state.page.items.push({
               kind: 'image',
@@ -1363,15 +1443,15 @@ export function layoutDocument(doc, opts = {}) {
             iy += part.ih;
           } else {
             const built = part.built;
-            const innerBlockId = part.block.id || `${block.id}:c${c}`;
+            const innerBlockId = part.block.id || `${block.id}:c${slot.col}`;
             iy += built.spaceBefore;
             for (let li = 0; li < built.lines.length; li += 1) {
               const line = built.lines[li];
               line.align = built.align;
               line.y = iy;
               line.baseline = line.fontSize * 0.8;
-              const xBase =
-                cx + padX + built.indentLeftPx + (li === 0 ? built.indentFirstPx : 0);
+              const xBase = cx + padX + built.indentLeftPx
+                + (li === 0 ? built.indentFirstPx : 0);
               emitLine({
                 page: state.page,
                 line,
@@ -1384,8 +1464,6 @@ export function layoutDocument(doc, opts = {}) {
             iy += built.spaceAfter;
           }
         }
-
-        cx += colW;
       }
 
       state.y += rowH;

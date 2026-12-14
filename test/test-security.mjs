@@ -209,15 +209,22 @@ try {
   check('跨源 Origin 被拒（403）',
     evil.status === 403 && !!evil.body && evil.body.error === '无权限访问该路径', JSON.stringify(evil));
 
+  // 端口回退后，别的端口上的 Origin 不能被放行（那可能是另一个实例）。
+  const otherPort = port === 7788 ? 7790 : 7788;
   const ok127 = await postJson(`${base}/api/mcp`, { name: 'doc_outline' },
-    { origin: 'http://127.0.0.1:7788' });
-  check('允许的 Origin http://127.0.0.1:7788 放行',
+    { origin: `http://127.0.0.1:${port}` });
+  check('允许的 Origin（本实例端口）放行',
     ok127.status === 200 && !!ok127.body && ok127.body.ok === true, JSON.stringify(ok127));
 
   const okLocal = await postJson(`${base}/api/mcp`, { name: 'doc_outline' },
-    { origin: 'http://localhost:7788' });
-  check('允许的 Origin http://localhost:7788 放行',
+    { origin: `http://localhost:${port}` });
+  check('允许的 Origin localhost（本实例端口）放行',
     okLocal.status === 200 && !!okLocal.body && okLocal.body.ok === true, JSON.stringify(okLocal));
+
+  const wrongPort = await postJson(`${base}/api/mcp`, { name: 'doc_outline' },
+    { origin: `http://127.0.0.1:${otherPort}` });
+  check('非本实例端口的 Origin 被拒（403）',
+    wrongPort.status === 403, JSON.stringify(wrongPort));
 
   const noOrigin = await postJson(`${base}/api/mcp`, { name: 'doc_outline' });
   check('不带 Origin（curl）放行',

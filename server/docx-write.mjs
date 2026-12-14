@@ -158,6 +158,14 @@ function serializeInlineItems(items, runs) {
   return out;
 }
 
+// 从一段 run XML 里剥掉 drawing / pict / object（删图保文时用）。
+function stripDrawingXml(xml) {
+  return String(xml || '')
+    .replace(/<w:drawing\b[\s\S]*?<\/w:drawing>/g, '')
+    .replace(/<w:pict\b[\s\S]*?<\/w:pict>/g, '')
+    .replace(/<w:object\b[\s\S]*?<\/w:object>/g, '');
+}
+
 function serializePara(block, ctx) {
   let pPr = '';
   if (block.pStyle) pPr += `<w:pStyle w:val="${esc(block.pStyle)}"/>`;
@@ -197,16 +205,21 @@ function serializePara(block, ctx) {
   const keepImage = block.__keepImage;
   const canKeepImage = !!(keepImage && ctx && imageRelId(keepImage, ctx));
 
+  const dropImages = block.__dropImages === true;
   let body;
   if (Array.isArray(block.keepInline)) {
-    const items = canKeepImage
-      ? block.keepInline.filter((it) => !String(it && it.xml).startsWith('<w:drawing'))
-      : block.keepInline;
+    let items = block.keepInline;
+    if (dropImages) {
+      items = items.filter((it) => !/^<w:(drawing|pict|object)\b/.test(String(it && it.xml)));
+    } else if (canKeepImage) {
+      items = items.filter((it) => !String(it && it.xml).startsWith('<w:drawing'));
+    }
     body = serializeInlineItems(items, runs);
     if (canKeepImage) body += `<w:r>${imageDrawingXml(keepImage, ctx)}</w:r>`;
   } else {
     body = runs.join('');
-    if (block.keepXml) body += `<w:r>${block.keepXml}</w:r>`;
+    const keep = block.keepXml ? (dropImages ? stripDrawingXml(block.keepXml) : block.keepXml) : '';
+    if (keep) body += `<w:r>${keep}</w:r>`;
     if (canKeepImage) body += `<w:r>${imageDrawingXml(keepImage, ctx)}</w:r>`;
   }
   return `<w:p>${pPrXml}${body}</w:p>`;
@@ -394,7 +407,7 @@ function serializeImage(block, ctx) {
 
 export function serializeBlock(block, styles = {}, ctx = null) {
   if (!block || typeof block !== 'object') {
-    throw new Error('serializeBlock: block 是坨屎');
+    throw new Error('serializeBlock: block 不是对象');
   }
   switch (block.type) {
     case 'para':
@@ -412,7 +425,7 @@ export function serializeBlock(block, styles = {}, ctx = null) {
 // 区间补丁
 // ---------------------------------------------------------------------------
 
-// 从后往前替换，否则下标全他妈乱套。
+// 从后往前替换，否则前面修改会让后面的下标失效。
 // start 相同的情况下，end 大的（替换/删除）先做，插入后做。
 function applyEdits(xml, edits) {
   if (!edits || !edits.length) return xml;
@@ -901,7 +914,7 @@ function countDrawings(xml) {
 
 export function writeDocx(orig, doc) {
   if (!orig || typeof orig.docXml !== 'string') {
-    throw new Error('writeDocx: orig.docXml 缺失，你他妈传的是啥');
+    throw new Error('writeDocx: orig.docXml 缺失（需要 readDocx 的返回值）');
   }
   if (!doc) throw new Error('writeDocx: doc 缺失');
 
@@ -919,6 +932,7 @@ export function writeDocx(orig, doc) {
   const replacements = [];   // { start, end, block }
   const addEntries = [];     // { pos, block }
   const paraByKey = new Map(); // "start:end" -> 带 drawing 的段落新块
+  const origByKey = new Map(); // "start:end" -> 原文档里共用该区间的块（图文混排是两块）
   const gridCtx = { xml, ranges, fixes: [], seen: new Set() }; // 局部补丁缺 tblGrid 的表
 
   // 1) 删除 / 修改：按老块自己的区间来
@@ -927,6 +941,12 @@ export function writeDocx(orig, doc) {
     const range = getRange(ranges, ob.id);
     if (!range) continue; // 没区间没法补，跳过（理论上顶层都有）
     const [s, e] = range;
+    {
+      const rangeKey = `${s}:${e}`;
+      let list = origByKey.get(rangeKey);
+      if (!list) { list = []; origByKey.set(rangeKey, list); }
+      list.push(ob);
+    }
     const nb = newById.get(ob.id);
     if (!nb) {
       deletions.push({ start: s, end: e });
@@ -982,6 +1002,22 @@ export function writeDocx(orig, doc) {
     const rep = repMap.get(key);
     const del = delMap.get(key);
     if (!rep) {
+      // 同一个 <w:p> 可能拆成了「正文 para + 图片 image」两个块，共用一段区间。
+      // 只删其中一个时，整段抹掉会连另一个块的内容一起丢。这里先看同区间还有
+      // 哪些块在新文档里活着，按幸存者重建，不能幸存才真正删掉整个区间。
+      const alive = (origByKey.get(key) || []).filter((b) => b && newById.get(b.id));
+      const alivePara = alive.find((b) => b.type === 'para');
+      const aliveImage = alive.find((b) => b.type === 'image' || b.type === 'textbox');
+      if (alivePara) {
+        // 只删了图：保留正文，序列化时去掉段落里的 drawing / pict
+        merged.push({ start: del.start, end: del.end, block: { ...alivePara, __dropImages: true } });
+        continue;
+      }
+      if (aliveImage) {
+        // 只删了正文：保留图片段落
+        merged.push({ start: del.start, end: del.end, block: aliveImage });
+        continue;
+      }
       merged.push({ start: del.start, end: del.end, block: null });
       continue;
     }

@@ -38,19 +38,28 @@ const START_PORT = Number(argValue('--port') || process.env.DOCXAI_TEST_PORT) ||
 // --only a,b：只跑指定套件（调试/探针用），仍使用隔离实例。
 const ONLY = (argValue('--only') || '').split(',').map((x) => x.trim()).filter(Boolean);
 
+// 纯 Node 的套件（不需要浏览器）。标注 [PW] 的需要 Playwright，见 UNIT_BROWSER。
 const UNIT = [
   'test-read', 'roundtrip', 'test-layout', 'test-editor', 'test-format',
-  'test-format-ui', 'test-compat',
-  'test-image', 'test-docx-edge', 'test-pdf', 'test-pdf-edge',
+  'test-compat',
+  'test-image', 'test-docx-edge', 'test-pdf',
   'test-xlsx-read', 'test-xlsx-write', 'test-xlsx-edge',
   'test-editor-edge', 'test-save-safe', 'test-security', 'test-read-security', 'test-mcp-quality',
-  'test-rich-preserve', 'test-rich-render', 'test-header-footer', 'test-state-hygiene', 'test-editor-perf', 'test-docx-large', 'test-pdf-large', 'test-xlsx-perf', 'test-xlsx-api-perf',
+  'test-rich-preserve', 'test-rich-render', 'test-header-footer', 'test-state-hygiene',
+  'test-editor-perf', 'test-xlsx-perf', 'test-xlsx-api-perf',
   'test-api-routes',
-  // 第 5 轮新增：把第 3–5 轮的修复钉成永久回归（V9 指出此前几乎裸奔）
+  // 第 5 轮新增：把第 3–5 轮的修复钉成永久回归
   'test-mcp-safety', 'test-save-lock', 'test-path-guard',
   'test-pdf-encrypted', 'test-xlsx-formula-errors',
-  // 此前未挂进全量的套件（单独跑均通过，V9 报覆盖缺口）
-  'test-persist', 'test-cjk', 'test-clipboard', 'test-launcher',
+  // 此前未挂进全量的套件（单独跑均通过）
+  'test-cjk', 'test-launcher',
+];
+
+// 需要 Playwright（浏览器）的套件：和 UNIT 用同一套隔离实例与 env，
+// 单独列出来是为了依赖缺失时一眼能看出是哪一类失败。
+const UNIT_BROWSER = [
+  'test-format-ui', 'test-pdf-edge', 'test-docx-large', 'test-pdf-large',
+  'test-persist', 'test-clipboard',
 ];
 
 const E2E = ['e2e-input', 'e2e-pdf', 'e2e-xlsx', 'e2e-xlsx-sel', 'e2e-xlsx-format', 'e2e-xlsx-clip', 'e2e-ux', 'e2e-fileio', 'e2e-a11y', 'e2e-conflict', 'e2e-product'];
@@ -346,7 +355,10 @@ async function main() {
 
   const rows = [];
   try {
-    for (const t of (ONLY.length ? UNIT.filter((n) => ONLY.includes(n)) : UNIT)) {
+    const unitNames = ONLY.length
+      ? [...UNIT, ...UNIT_BROWSER].filter((n) => ONLY.includes(n))
+      : [...UNIT, ...UNIT_BROWSER];
+    for (const t of unitNames) {
       if (hardAborted || Date.now() >= hardDeadline) {
         rows.push({ name: t, status: 'FAIL', line: '总超时，未执行' });
         continue;

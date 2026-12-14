@@ -77,6 +77,7 @@ export function unzip(buf) {
     if (b.readUInt32LE(p) !== SIG_CENTRAL) throw new Error('ZIP: bad central directory signature at ' + p);
     const flags = b.readUInt16LE(p + 8);
     const method = b.readUInt16LE(p + 10);
+    const crc = b.readUInt32LE(p + 16);
     const compSize = b.readUInt32LE(p + 20);
     const uncompSize = b.readUInt32LE(p + 24);
     const nameLen = b.readUInt16LE(p + 28);
@@ -110,7 +111,9 @@ export function unzip(buf) {
     const dataStart = localOffset + 30 + lNameLen + lExtraLen;
     const dataEnd = dataStart + compSize;
     if (dataEnd > b.length) throw new Error('ZIP: truncated file data for ' + name);
-    const useMethod = method || lMethod;
+    // 以中央目录为准。method 0 是合法的 stored，不能用 `||` 回退到本地头，
+    // 否则本地头被改成 8 就能把 stored 数据当 deflate 解，绕过大小预检。
+    const useMethod = method;
 
     const raw = b.subarray(dataStart, dataEnd);
     let out;
@@ -136,6 +139,15 @@ export function unzip(buf) {
     if (out.length > MAX_ENTRY_SIZE) {
       throw new Error('ZIP: entry too large (possible zip bomb): ' + name
         + ' is ' + out.length + ' bytes, limit ' + MAX_ENTRY_SIZE);
+    }
+    // CRC 是数据完整性的最后一道：损坏的 docx/xlsx 在解压后立刻暴露，
+    // 而不是等到 XML 解析阶段才报看不懂的错误。CRC=0 视为未提供。
+    if (crc !== 0) {
+      const actual = crc32(out);
+      if (actual !== crc) {
+        throw new Error('ZIP: CRC mismatch for ' + name
+          + '（声明 ' + crc.toString(16) + '，实际 ' + actual.toString(16) + '）');
+      }
     }
     totalOut += out.length;
     if (totalOut > MAX_TOTAL_SIZE) {

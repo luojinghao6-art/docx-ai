@@ -96,6 +96,16 @@ node test/all.mjs
 
 默认任何 SKIP 都算失败；确认要临时跳过用 `ALLOW_SKIP=1`。
 
+跑全量前先装浏览器依赖（只跑纯 Node 单测可以跳过）：
+
+```bash
+npm install                 # 装 devDependencies 里的 Playwright
+npx playwright install chromium
+```
+
+`test-clipboard`、`test-docx-large`、`test-format-ui`、`test-pdf-edge`、`test-pdf-large`、`test-persist`
+以及全部 `e2e-*` 都需要 Playwright；缺了它们会以退出码 2 报「无法加载 Playwright」。
+
 性能类断言（单键延迟、大文件打开/缩放）不写死绝对毫秒，改成「本机基线 × 2.0 + 产品硬上限」：
 首次跑自动把本机实测记到 `test/.perf-baseline.json`，之后同一台机器比基线判退化；换机器或
 确认是环境变慢而不是代码退化时，用 `DOCXAI_PERF_REBASELINE=1 node test/all.mjs` 重标。
@@ -136,7 +146,7 @@ docs/           MCP.md（15 个工具的参数与 curl 示例）
 - 多级编号支持读取与 `numberingText` 展示；修订（w:ins/w:del）不支持
 - 批注只标引用点、不做侧栏；脚注只在文末排正文、不在页底；尾注只保留引用点，不解析尾注正文
 - 文本框/图表/公式（OMML）是带标签的占位，不参与正文重排；公式读取只给 `formulaOnly: true`，不给计算结果
-- 表格按整行分页、单行不拆（超高的单行会溢出当前页）；删图片不清理孤儿 media
+- 表格列宽读 `<w:tblGrid>`，`gridSpan` / `vMerge` 已接进排版；合并单元格跨页时按整块高度绘制、不拆页
 - 真实输入法（候选框位置）需要人工在浏览器里验
 
 

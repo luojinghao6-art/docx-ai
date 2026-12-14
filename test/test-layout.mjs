@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import { layoutDocument, DEFAULT_MEASURE } from '../web/layout.mjs';
 import {
-  makeDoc, makePara, makeTable, makeRun, DEFAULT_PARA_STYLE,
+  makeDoc, makeSection, makePara, makeTable, makeRun, DEFAULT_PARA_STYLE,
 } from '../core/model.mjs';
 
 const FORBIDDEN_START = new Set([...'，。、；：？！）】」』》〉”’…']);
@@ -249,6 +249,52 @@ check(
 let rectCount = 0;
 for (const p of pages) for (const it of p.items) if (it.kind === 'rect') rectCount += 1;
 check('表格产生了 rect item', rectCount > 0, `rects=${rectCount}`);
+
+// 4) 列宽 / gridSpan / vMerge：文档模型里的字段必须真的进排版
+{
+  const cellOf = (text, extra = {}) => ({ blocks: [makePara([makeRun(text)])], ...extra });
+  const t2 = makeTable([
+    [cellOf('A', { gridSpan: 2 }), cellOf('B')],
+    [cellOf('C', { vMerge: 'restart' }), cellOf('D'), cellOf('E')],
+    [cellOf('F', { vMerge: 'continue' }), cellOf('G'), cellOf('H')],
+  ]);
+  t2.grid = [1000, 2000, 3000];
+  const doc2 = makeDoc([makeSection([t2])]);
+  const out2 = layoutDocument(doc2, { measure: DEFAULT_MEASURE });
+  const rects = out2.pages.flatMap((p) => p.items)
+    .filter((it) => it.kind === 'rect' && it.blockId === t2.id);
+
+  const buckets = new Map();
+  for (const it of rects) {
+    const k = Math.round(it.y * 10) / 10;
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k).push(it);
+  }
+  const ys = [...buckets.keys()].sort((a, b) => a - b);
+  const r1 = buckets.get(ys[0]) || [];
+  const r2 = buckets.get(ys[1]) || [];
+  const r3 = buckets.get(ys[2]) || [];
+
+  check('tblGrid 进排版：第二行列宽 1:2:3',
+    r2.length === 3
+      && Math.abs(r2[1].w / r2[0].w - 2) < 0.05
+      && Math.abs(r2[2].w / r2[0].w - 3) < 0.05,
+    r2.map((it) => it.w.toFixed(1)).join(','));
+
+  check('gridSpan=2：单元格宽度等于前两列之和',
+    r1.length === 2 && Math.abs(r1[0].w - r1[1].w) < 0.5,
+    r1.map((it) => it.w.toFixed(1)).join(','));
+
+  check('vMerge continue 不重复绘制：第三行只有 2 个单元格',
+    r3.length === 2, `n=${r3.length}`);
+
+  check('vMerge restart 高度覆盖两行',
+    r2.length === 3 && r3.length === 2
+      && Math.abs(r2[0].h - (r2[1].h + r3[0].h)) < 1.5,
+    r2.length === 3 && r3.length === 2
+      ? `${r2[0].h.toFixed(1)} vs ${(r2[1].h + r3[0].h).toFixed(1)}`
+      : '行数据结构不完整');
+}
 
 // 4) 表格 blockMap
 if (tableId) {

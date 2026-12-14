@@ -3,8 +3,14 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
+  "description": "离线 AI 原生办公套件：docx / xlsx / PDF 三工作台 + MCP",
   "scripts": {
     "start": "node server/index.mjs",
-    "test:roundtrip": "node test/roundtrip.mjs"
+    "test": "node test/all.mjs",
+    "test:roundtrip": "node test/roundtrip.mjs",
+    "package:portable": "node tools/package-portable.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
   }
 }

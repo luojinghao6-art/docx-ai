@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 
 import { readDocx } from '../server/docx-read.mjs';
 import { writeDocx } from '../server/docx-write.mjs';
-import { unzip } from '../server/zip.mjs';
+import { zip, unzip } from '../server/zip.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SAMPLE = join(ROOT, 'corpus', 'sample1.docx');
@@ -143,6 +143,87 @@ for (const b of orig.doc.sections[0].blocks) {
   if (orig.docXml.slice(s, e) !== docXml.slice(s, e)) bad.push(b.id);
 }
 check('所有原始块区间字节一致', bad.length === 0, `checked=${checked} bad=${bad.join(',') || '0'}`);
+
+// ---------------------------------------------------------------------------
+// [5] 图文混排段落：只删图 / 只删文不能把整段抹掉
+// ---------------------------------------------------------------------------
+{
+  const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const DRAWING =
+    '<w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0">' +
+    '<wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="Picture 1"/>' +
+    '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+    '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    '<pic:nvPicPr><pic:cNvPr id="1" name="img1"/><pic:cNvPicPr/></pic:nvPicPr>' +
+    '<pic:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+    '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm>' +
+    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>' +
+    '</a:graphicData></a:graphic></wp:inline></w:drawing>';
+
+  const enc = (s) => new TextEncoder().encode(s);
+  const packDocx = (bodyXml) => {
+    const document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+      + `<w:document xmlns:w="${W_NS}" xmlns:r="${R_NS}"><w:body>${bodyXml}`
+      + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>';
+    const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+      + `<w:styles xmlns:w="${W_NS}"><w:docDefaults><w:rPrDefault><w:rPr>`
+      + '<w:sz w:val="21"/></w:rPr></w:rPrDefault></w:docDefaults>'
+      + '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+      + '</w:styles>';
+    const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+      + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      + '<Default Extension="xml" ContentType="application/xml"/>'
+      + '<Default Extension="png" ContentType="image/png"/>'
+      + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+      + '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+      + '</Types>';
+    const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + `<Relationship Id="rId1" Type="${R_NS}/officeDocument" Target="word/document.xml"/></Relationships>`;
+    const docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + `<Relationship Id="rId1" Type="${R_NS}/styles" Target="styles.xml"/>`
+      + `<Relationship Id="rId2" Type="${R_NS}/image" Target="media/image1.png"/></Relationships>`;
+    return zip(new Map([
+      ['[Content_Types].xml', enc(contentTypes)],
+      ['_rels/.rels', enc(rootRels)],
+      ['word/document.xml', enc(document)],
+      ['word/styles.xml', enc(styles)],
+      ['word/_rels/document.xml.rels', enc(docRels)],
+      ['word/media/image1.png', new Uint8Array(PNG_BYTES)],
+    ]));
+  };
+
+  const body = '<w:p><w:r><w:t>正文文字</w:t></w:r><w:r>' + DRAWING + '</w:r></w:p>';
+  const xmlOf = (bytes) => Buffer.from(unzip(bytes).get('word/document.xml')).toString('utf8');
+
+  const p1 = readDocx(packDocx(body));
+  const types = p1.doc.sections[0].blocks.map((b) => b.type);
+  check('图文混排段落拆成 para + image 两块',
+    types.length === 2 && types.includes('para') && types.includes('image'), types.join(','));
+
+  const d1 = structuredClone(p1.doc);
+  d1.sections[0].blocks = d1.sections[0].blocks.filter((b) => b.type !== 'image');
+  const xml1 = xmlOf(writeDocx(p1, d1));
+  check('只删图：正文保留', xml1.includes('正文文字'));
+  check('只删图：drawing 已移除', !xml1.includes('<w:drawing'));
+
+  const p2 = readDocx(packDocx(body));
+  const d2 = structuredClone(p2.doc);
+  d2.sections[0].blocks = d2.sections[0].blocks.filter((b) => b.type !== 'para');
+  const xml2 = xmlOf(writeDocx(p2, d2));
+  check('只删文：图片保留', xml2.includes('<w:drawing'));
+  check('只删文：正文已移除', !xml2.includes('正文文字'));
+
+  const p3 = readDocx(packDocx(body));
+  const d3 = structuredClone(p3.doc);
+  d3.sections[0].blocks = [];
+  const xml3 = xmlOf(writeDocx(p3, d3));
+  check('整段删除仍然删掉整段', !xml3.includes('正文文字') && !xml3.includes('<w:drawing'));
+}
 
 console.log(`\n结果: ${pass} PASS, ${fail} FAIL${skipped ? `, ${skipped} SKIP` : ''}`);
 if (fail > 0) process.exit(1);

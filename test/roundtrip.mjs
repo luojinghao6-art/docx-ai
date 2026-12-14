@@ -200,7 +200,7 @@ async function main() {
   }
   check('其他段落文本未变', otherMismatch === null, otherMismatch || '');
 
-  // 顺带确认改的只是那一块，别他妈把整篇重排了
+  // 顺带确认改的只是那一块，别把整篇重排了
   const changedXml = Buffer.from(unzip(out2).get('word/document.xml')).toString('utf8');
   check('改动范围收敛（其余块原 XML 保留）', changedXml.includes(TARGET) && changedXml.split(TARGET).length === 2, '');
 

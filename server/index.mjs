@@ -165,16 +165,14 @@ async function awaitPdfWarmup() {
 
 // 写接口的 CSRF 闸：带 Origin 的请求必须来自本机页面；curl 这类不带
 // Origin 的放行。content-type 必须是 application/json，挡住跨站表单/文本请求。
-// 端口可能因为 EADDRINUSE 回退，所以允许列表在请求时按实际端口动态判断；
-// 7788 是默认端口，保留是为了兼容已有的固定写法。
+// 端口可能因为 EADDRINUSE 回退，允许列表按「实际绑定端口」动态判断：
+// 回退到 7789 时，7788 上可能是另一个实例，不能再放行它的 Origin。
 let boundPort = PORT;
 function originAllowed(origin) {
   const value = String(origin || '');
   if (!value) return true;
   return value === `http://127.0.0.1:${boundPort}`
-    || value === `http://localhost:${boundPort}`
-    || value === 'http://127.0.0.1:7788'
-    || value === 'http://localhost:7788';
+    || value === `http://localhost:${boundPort}`;
 }
 
 // 读接口的 Host/Origin 闸。写接口另有 assertWriteRequest（CSRF + JSON）。
