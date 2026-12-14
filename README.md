@@ -6,6 +6,8 @@ AI 原生办公套件原型：文档（docx）、表格（xlsx）、PDF。文档
 
 完整使用说明见 [docs/USER-GUIDE.md](docs/USER-GUIDE.md)。
 
+> 不想装 Node？下载 [Windows 便携版](https://github.com/luojinghao6-art/docx-ai/releases/latest)（自带 node.exe，解压双击 `start.bat`）。
+
 - **离线可用**：除了本机 Node，不依赖任何外部服务或网络。
 - **数据都在本机**：文档只在进程内存和 `corpus/` 目录读写，不上传。
 

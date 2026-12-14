@@ -18,6 +18,11 @@ const APP = join(OUT, 'app');
 const COPY_FILES = ['package.json'];
 const COPY_DIRS = ['server', 'web', 'core', 'vendor'];
 const SAMPLE_FILES = ['sample1.docx', 'sample1.xlsx', 'sample1.pdf', 'sample-list.docx'];
+// 便携包用户看不到仓库，把 README 和完整使用说明一起带进去。
+const DOC_COPIES = [
+  ['README.md', 'README.md'],
+  ['docs/USER-GUIDE.md', 'docs/USER-GUIDE.md'],
+];
 
 function log(msg) { console.log(`[package] ${msg}`); }
 
@@ -75,6 +80,28 @@ function main() {
     const src = join(ROOT, 'corpus', s);
     if (existsSync(src)) copyFileSync(src, join(APP, 'corpus', s));
   }
+
+  for (const [srcRel, dstRel] of DOC_COPIES) {
+    const src = join(ROOT, srcRel);
+    if (!existsSync(src)) continue;
+    const dst = join(OUT, dstRel);
+    mkdirSync(dirname(dst), { recursive: true });
+    copyFileSync(src, dst);
+  }
+
+  const quick = [
+    'docx-ai 便携版',
+    '',
+    '1. 双击 start.bat 启动',
+    '2. 浏览器打开 http://127.0.0.1:7788/',
+    '   （通常会自动打开；端口被占用会自动往后找）',
+    '3. 停止：关闭命令行窗口',
+    '',
+    '文件都在 app\\corpus\\ 下，不会上传到任何地方。',
+    '完整说明见 docs\\USER-GUIDE.md',
+    '',
+  ].join('\r\n');
+  writeFileSync(join(OUT, '使用说明.txt'), '\ufeff' + quick, 'utf8');
 
   // start.bat 必须 UTF-8 + CRLF，cmd 对 LF 解析会错位
   const bat = [
