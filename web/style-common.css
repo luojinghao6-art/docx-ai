@@ -1,0 +1,85 @@
+/* web/style-common.css — docx / xlsx / pdf 三页共用。
+ * 引入路径用 /web/style-common.css：服务端静态白名单只放行 /web/* 这类根路径。
+ */
+
+/* 视觉隐藏，但读屏可读、浏览器页内查找（Ctrl+F）能命中。
+ * 绝对不能用 display:none / visibility:hidden，Chrome 的查找会直接跳过。 */
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  border: 0;
+  white-space: normal;
+}
+
+/* 统一错误层：人话标题 + 一句原因 + 重试按钮。JS 堆栈只进 console。 */
+.error-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(233, 236, 239, .96);
+}
+.error-layer[hidden] { display: none; }
+.error-box { max-width: 460px; text-align: center; }
+.error-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #b42318;
+}
+.error-reason {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink, #1f2933);
+  word-break: break-word;
+}
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+.error-layer button { min-width: 88px; }
+
+/* 键盘焦点必须看得见。隐藏 textarea 上的 outline:none 是唯一保留的例外。 */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent, #2563eb);
+  outline-offset: 2px;
+}
+
+/* 状态栏里的「点此重试」，不抢按钮的默认背景。 */
+.status-retry {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: #b42318;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.status-retry:hover,
+.status-retry:active {
+  background: none;
+  transform: none;
+}
+.status-retry:focus-visible {
+  outline: 2px solid #b42318;
+  outline-offset: 2px;
+}

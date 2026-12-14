@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>docx-ai · PDF</title>
+  <link rel="stylesheet" href="/web/style-common.css">
+  <style>
+    :root {
+      --bg: #e9ecef;
+      --panel: #ffffff;
+      --line: #d8dde3;
+      --ink: #1f2933;
+      --muted: #5c6773;
+      --accent: #2563eb;
+      --viewer: #34383d;
+      --paper-shadow: 0 2px 6px rgba(0, 0, 0, .28), 0 10px 28px rgba(0, 0, 0, .28);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      overflow: hidden;
+    }
+    .topbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: 48px;
+      padding: 0 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+    .brand .tag { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 6px; }
+    .back {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .back:hover { color: var(--accent); }
+    .status {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--muted);
+      max-width: 46vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .toolbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+    .tgroup { display: flex; align-items: center; gap: 4px; }
+    .tsep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+    .page-indicator {
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      min-width: 96px;
+      text-align: center;
+    }
+    .page-indicator b { color: var(--ink); font-weight: 600; }
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: #eef2f7; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .45; cursor: default; transform: none; }
+    button.active {
+      background: #e8efff;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      margin-left: auto;
+    }
+    .topbar button.primary { margin-left: 0; }
+    button.primary:hover { background: #1d4ed8; }
+    .zoom-group button { min-width: 52px; padding: 6px 8px; }
+    #viewer {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      position: relative;
+      padding: 28px 20px 64px;
+      background:
+        radial-gradient(1200px 400px at 50% -120px, rgba(255, 255, 255, .06), transparent 70%),
+        var(--viewer);
+      scroll-behavior: smooth;
+    }
+    .pages {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      min-height: 100%;
+    }
+    .page {
+      position: relative;
+      flex: 0 0 auto;
+      background: #fff;
+      box-shadow: var(--paper-shadow);
+      border-radius: 2px;
+      line-height: 0;
+      overflow: hidden;
+    }
+    .page canvas { display: block; }
+    .loading {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      text-align: center;
+      color: #cbd5e1;
+      font-size: 13px;
+      background: var(--viewer);
+    }
+    .loading[hidden] { display: none; }
+    .error-layer { background: rgba(52, 56, 61, .95); }
+    .error-title { color: #fca5a5; }
+    .error-reason { color: #e2e8f0; }
+    .page-hint {
+      flex: 0 0 auto;
+      padding: 5px 16px;
+      background: #f6f8fa;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      user-select: none;
+    }
+    .scan-banner {
+      flex: 0 0 auto;
+      padding: 8px 16px;
+      background: #fff7ed;
+      border-bottom: 1px solid #fdba74;
+      color: #9a3412;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .scan-banner[hidden] { display: none; }
+    .page-foot {
+      flex: 0 0 auto;
+      padding: 4px 16px;
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      user-select: none;
+    }
+    @media (max-width: 620px) {
+      .status { display: none; }
+      .topbar { padding: 8px 12px; }
+      .toolbar { padding: 6px 10px; gap: 6px; }
+      #viewer { padding: 16px 10px 48px; }
+      .page-indicator { min-width: 82px; }
+      button { padding: 5px 9px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">docx-ai <span class="tag">PDF</span></div>
+    <a class="back" href="/">返回工作台</a>
+    <div class="status" id="status">加载中…</div>
+    <button id="open" type="button" title="打开本地 PDF（也可以把文件拖进页面）">打开</button>
+    <button id="download" type="button" class="primary" title="下载当前 PDF">下载</button>
+    <input id="open-input" type="file" accept=".pdf,application/pdf" hidden>
+  </header>
+
+  <div class="toolbar">
+    <div class="tgroup">
+      <button id="prev" type="button" title="上一页（←）" disabled>上一页</button>
+      <button id="next" type="button" title="下一页（→）" disabled>下一页</button>
+    </div>
+    <div class="page-indicator" id="page-indicator">第 <b id="page-num">–</b> / <b id="page-count">–</b> 页</div>
+    <div class="tsep"></div>
+    <div class="tgroup zoom-group" id="zoom-group">
+      <button type="button" data-zoom="0.8" title="缩小">80%</button>
+      <button type="button" data-zoom="1" class="active" title="实际适配宽度">100%</button>
+      <button type="button" data-zoom="1.2" title="放大">120%</button>
+    </div>
+  </div>
+
+  <div class="page-hint">←/→ 翻页 · Ctrl+F 搜索正文 · 拖入 PDF 直接打开</div>
+
+  <div class="scan-banner" id="scan-banner" hidden>这份 PDF 没有文本层，无法搜索/选中，仅可查看</div>
+
+  <main id="viewer">
+    <div class="pages" id="pages"></div>
+    <div class="loading" id="loading">加载 PDF…</div>
+    <div class="error-layer" id="pdfError" hidden>
+      <div class="error-box">
+        <p class="error-title">PDF 加载失败</p>
+        <p class="error-reason" id="pdfErrorReason"></p>
+        <div class="error-actions">
+          <button type="button" id="pdfRetry">重试</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="page-foot">MCP：AI 可直接读写这份文档</footer>
+
+  <script type="module" src="/pdf-app.mjs"></script>
+</body>
+</html>

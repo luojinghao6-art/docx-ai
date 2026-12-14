@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>docx-ai · 文档</title>
+  <link rel="stylesheet" href="/web/style-common.css">
+  <style>
+    :root {
+      --bg: #e9ecef;
+      --panel: #ffffff;
+      --line: #d8dde3;
+      --ink: #1f2933;
+      --muted: #5c6773;
+      --accent: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      overflow: hidden;
+    }
+    .topbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: 48px;
+      padding: 0 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+    .back {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .back:hover { color: var(--accent); }
+    .brand .tag {
+      font-weight: 400;
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: 6px;
+    }
+    .actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: #eef2f7; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .5; cursor: default; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover { background: #1d4ed8; }
+    button.active {
+      background: #e8efff;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      max-width: 38vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    main {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+    }
+    .canvas-wrap {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: auto;
+      padding: 24px;
+      position: relative;
+    }
+    .canvas-wrap.drop-active {
+      outline: 3px dashed var(--accent);
+      outline-offset: -10px;
+    }
+    .canvas-wrap.drop-active::after {
+      content: "松开以打开 .docx";
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      color: var(--accent);
+      font-weight: 600;
+      background: rgba(37, 99, 235, .06);
+    }
+    .doc-stage {
+      position: relative;
+      margin: 0 auto;
+      background: #f0f0f0;
+    }
+    .doc-stage:focus-within,
+    .canvas-wrap:focus-within .doc-stage {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+    .doc-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .doc-stage > #doc {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+    }
+    .loading {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      text-align: center;
+      color: var(--muted);
+      background: var(--bg);
+    }
+    .sidebar {
+      flex: 0 0 260px;
+      background: var(--panel);
+      border-left: 1px solid var(--line);
+      padding: 16px;
+      overflow: auto;
+    }
+    .sidebar h2 {
+      margin: 18px 0 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .sidebar h2:first-child { margin-top: 0; }
+    dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 10px;
+      margin: 0;
+    }
+    dt { color: var(--muted); }
+    dd {
+      margin: 0;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .zoom-group { display: flex; gap: 6px; }
+    .zoom-group button { flex: 1 1 0; padding: 5px 0; }
+    .mcp-out {
+      margin: 0;
+      padding: 10px;
+      min-height: 64px;
+      max-height: 260px;
+      overflow: auto;
+      background: #f6f8fa;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      font: 11px/1.5 ui-monospace, Consolas, "Courier New", monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .toolbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+    .tgroup { display: flex; align-items: center; gap: 4px; }
+    .tgroup[hidden] { display: none; }
+    .tsep { width: 1px; height: 20px; background: var(--line); }
+    .toolbar select {
+      height: 28px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      padding: 0 6px;
+    }
+    .tbtn {
+      width: 32px;
+      padding: 4px 0;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .color-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .color-btn span { border-bottom: 4px solid #000; line-height: 1.1; }
+    .page-hint {
+      flex: 0 0 auto;
+      padding: 5px 16px;
+      background: #f6f8fa;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      user-select: none;
+    }
+    .page-foot {
+      flex: 0 0 auto;
+      padding: 4px 16px;
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      user-select: none;
+    }
+    @media (max-width: 760px) {
+      main { flex-direction: column; }
+      .sidebar {
+        flex: 0 0 auto;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        max-height: 40vh;
+      }
+      .status { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="back" href="/">← 工作台</a>
+    <div class="brand">docx-ai <span class="tag" id="docName">sample1.docx</span></div>
+    <div class="actions">
+      <span id="status" class="status" role="status"></span>
+      <button id="btn-open" type="button">打开</button>
+      <button id="btn-download" type="button">下载</button>
+      <button id="btn-reload" type="button">重新加载</button>
+      <button id="btn-mcp" type="button">检查 MCP</button>
+      <button id="btn-save" class="primary" type="button">保存</button>
+      <input type="file" id="open-input" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+    </div>
+  </header>
+
+  <div class="toolbar" id="toolbar">
+    <div class="tgroup">
+      <select id="font-family" title="字体">
+        <option value="宋体">宋体</option>
+        <option value="黑体">黑体</option>
+        <option value="微软雅黑">微软雅黑</option>
+        <option value="楷体">楷体</option>
+        <option value="仿宋">仿宋</option>
+        <option value="等线">等线</option>
+        <option value="Arial">Arial</option>
+        <option value="Times New Roman">Times New Roman</option>
+        <option value="Consolas">Consolas</option>
+      </select>
+      <select id="font-size" title="字号">
+        <option value="42">二号 21pt</option>
+        <option value="36">小二 18pt</option>
+        <option value="32">三号 16pt</option>
+        <option value="28">四号 14pt</option>
+        <option value="24">小四 12pt</option>
+        <option value="21">五号 10.5pt</option>
+        <option value="18">小五 9pt</option>
+        <option value="15">六号 7.5pt</option>
+      </select>
+    </div>
+    <span class="tsep"></span>
+    <div class="tgroup">
+      <button type="button" class="tbtn" id="fmt-bold" title="加粗 Ctrl+B"><b>B</b></button>
+      <button type="button" class="tbtn" id="fmt-italic" title="斜体 Ctrl+I"><i>I</i></button>
+      <button type="button" class="tbtn" id="fmt-underline" title="下划线 Ctrl+U"><u>U</u></button>
+    </div>
+    <span class="tsep"></span>
+    <div class="tgroup">
+      <button type="button" class="tbtn" id="fmt-align-left" title="左对齐">左</button>
+      <button type="button" class="tbtn" id="fmt-align-center" title="居中">中</button>
+      <button type="button" class="tbtn" id="fmt-align-right" title="右对齐">右</button>
+      <button type="button" class="tbtn" id="fmt-align-justify" title="两端对齐">两端</button>
+    </div>
+    <span class="tsep"></span>
+    <div class="tgroup">
+      <select id="line-spacing" title="行距">
+        <option value="240">1.0 倍</option>
+        <option value="276">1.15 倍</option>
+        <option value="360">1.5 倍</option>
+        <option value="480">2.0 倍</option>
+      </select>
+      <button type="button" id="fmt-indent-first" title="首行缩进 2 字符">首行缩进</button>
+    </div>
+    <span class="tsep"></span>
+    <div class="tgroup" id="table-tools" hidden>
+      <button type="button" id="btn-row-insert" title="在下方插入行">插入行</button>
+      <button type="button" id="btn-row-delete" title="删除当前行">删除行</button>
+      <button type="button" id="btn-col-insert" title="在右侧插入列">插入列</button>
+      <button type="button" id="btn-col-delete" title="删除当前列">删除列</button>
+    </div>
+    <span class="tsep"></span>
+    <div class="tgroup">
+      <button type="button" class="color-btn" id="btn-color" title="字体颜色">
+        <span id="color-dot">A</span>
+      </button>
+      <input type="color" id="font-color" value="#000000" hidden>
+    </div>
+    <span class="tsep"></span>
+    <div class="tgroup">
+      <button type="button" id="btn-image">插入图片</button>
+      <input type="file" id="image-input" accept="image/png,image/jpeg,image/gif,image/bmp,image/webp" hidden>
+    </div>
+  </div>
+
+  <div class="page-hint">点击正文编辑 · Ctrl+S 保存 · Ctrl+Z 撤销 · 选中文字后可改格式</div>
+
+  <main>
+    <section class="canvas-wrap" id="canvasWrap">
+      <div class="loading" id="loading">加载文档中…</div>
+      <div class="error-layer" id="docError" hidden>
+        <div class="error-box">
+          <p class="error-title" id="docErrorTitle">文档加载失败</p>
+          <p class="error-reason" id="docErrorReason"></p>
+          <div class="error-actions">
+            <button type="button" id="docErrorRetry">重试</button>
+          </div>
+        </div>
+      </div>
+      <div id="docSr" class="sr-only" role="document" aria-label="文档正文"></div>
+      <div class="doc-stage" id="docStage">
+        <div class="doc-layer" id="docLayer" aria-hidden="true"></div>
+        <canvas id="doc" aria-hidden="true"></canvas>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <h2>文档信息</h2>
+      <dl>
+        <dt>页数</dt><dd id="stat-pages">-</dd>
+        <dt>块数</dt><dd id="stat-blocks">-</dd>
+        <dt>字数</dt><dd id="stat-words">-</dd>
+        <dt>修订</dt><dd id="stat-rev">-</dd>
+        <dt>缩放</dt><dd id="stat-zoom">100%</dd>
+      </dl>
+
+      <h2>缩放</h2>
+      <div class="zoom-group" id="zoomGroup">
+        <button type="button" data-zoom="0.8">80%</button>
+        <button type="button" data-zoom="1" class="active">100%</button>
+        <button type="button" data-zoom="1.2">120%</button>
+      </div>
+
+      <h2>MCP</h2>
+      <pre id="mcp-out" class="mcp-out">点「检查 MCP」调用 doc_outline</pre>
+    </aside>
+  </main>
+
+  <footer class="page-foot">MCP：AI 可直接读写这份文档</footer>
+
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>docx-ai · 选择文档类型</title>
+  <link rel="stylesheet" href="/web/style-common.css">
+  <style>
+    :root {
+      --bg: #e9ecef;
+      --panel: #ffffff;
+      --line: #d8dde3;
+      --ink: #1f2933;
+      --muted: #5c6773;
+      --accent: #2563eb;
+      --accent-dark: #1d4ed8;
+      --soft: #f5f7fa;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { font-weight: 700; letter-spacing: .3px; }
+    .brand .tag { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 6px; }
+    .topbar .spacer { margin-left: auto; }
+    .topbar a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+    .topbar a:hover { color: var(--ink); background: var(--soft); }
+
+    .wrap {
+      flex: 1 1 auto;
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 72px 24px 56px;
+    }
+    .hero { text-align: center; margin-bottom: 40px; }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      line-height: 1.3;
+      letter-spacing: -.2px;
+    }
+    .hero p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .stack .card { flex: 1 1 auto; }
+    .new-blank {
+      appearance: none;
+      width: 100%;
+      padding: 9px 14px;
+      border: 1px dashed #b9c6d8;
+      border-radius: 8px;
+      background: #fbfcfe;
+      color: var(--accent);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .new-blank:hover { background: #eef4ff; border-color: var(--accent); }
+    .new-blank:disabled { opacity: .55; cursor: default; }
+    .recent {
+      margin-top: 42px;
+      padding: 20px 22px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .recent[hidden] { display: none; }
+    .recent h2 {
+      margin: 0 0 4px;
+      font-size: 15px;
+    }
+    .recent .hint {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .recent-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .recent-item {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 100%;
+      padding: 7px 12px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--soft);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .recent-item:hover { border-color: #b9c6d8; background: #eef2f7; }
+    .recent-item .badge {
+      flex: 0 0 auto;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #e8efff;
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    .recent-item .fname {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .recent-status {
+      min-height: 18px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 24px 22px 20px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      color: inherit;
+      text-decoration: none;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+      transition: border-color .15s, box-shadow .15s, transform .15s;
+    }
+    .card:hover {
+      border-color: #b9c6d8;
+      box-shadow: 0 8px 24px rgba(16, 24, 40, .09);
+      transform: translateY(-2px);
+    }
+    .card:focus-visible {
+      outline: 3px solid rgba(37, 99, 235, .3);
+      outline-offset: 2px;
+    }
+    .icon {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      background: #e8efff;
+      color: var(--accent);
+    }
+    .icon svg { width: 24px; height: 24px; display: block; }
+    .card h2 { margin: 2px 0 0; font-size: 17px; }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+      min-height: 42px;
+    }
+    .card .open {
+      margin-top: auto;
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 14px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .card:hover .open { background: var(--accent-dark); }
+    .card .ext {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    footer {
+      padding: 22px 24px 30px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+      .wrap { padding-top: 44px; }
+      .card p { min-height: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">docx-ai <span class="tag">文档工作台</span></div>
+    <span class="spacer"></span>
+    <a href="/api/health">健康检查</a>
+  </header>
+
+  <div class="wrap">
+    <div class="hero">
+      <h1>选择要打开的文档类型</h1>
+      <p>文档活在内存里，浏览器和 AI 是它的两个客户端。</p>
+    </div>
+
+    <div class="grid">
+      <div class="stack">
+        <a class="card" href="/docx">
+          <div class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>
+              <path d="M14 3v5h5"/>
+              <path d="M9 13h6M9 17h6"/>
+            </svg>
+          </div>
+          <span class="ext">.docx</span>
+          <h2>文档</h2>
+          <p>按 A4 分页的富文本编辑器，支持格式、图片与 MCP 直接寻址。</p>
+          <span class="open">打开文档</span>
+        </a>
+        <button type="button" class="new-blank" data-type="docx">+ 新建空白文档</button>
+      </div>
+
+      <div class="stack">
+        <a class="card" href="/xlsx">
+          <div class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2"/>
+              <path d="M3 9h18M3 14h18M9 4v16M15 4v16"/>
+            </svg>
+          </div>
+          <span class="ext">.xlsx</span>
+          <h2>表格</h2>
+          <p>Canvas 网格、公式栏与区域选择，样式和合并单元格原样回写。</p>
+          <span class="open">打开表格</span>
+        </a>
+        <button type="button" class="new-blank" data-type="xlsx">+ 新建空白表格</button>
+      </div>
+
+      <div class="stack">
+        <a class="card" href="/pdf">
+          <div class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>
+              <path d="M14 3v5h5"/>
+              <path d="M8.5 16.5v-4h1.2a1.3 1.3 0 0 1 0 2.6H8.5"/>
+              <path d="M13 12.5v4h1a2 2 0 0 0 0-4z"/>
+            </svg>
+          </div>
+          <span class="ext">.pdf</span>
+          <h2>PDF</h2>
+          <p>纵向连续渲染所有页面，自适应宽度，支持翻页、缩放与下载。</p>
+          <span class="open">打开 PDF</span>
+        </a>
+      </div>
+    </div>
+
+    <section class="recent" id="recentSection" hidden>
+      <h2>最近文件</h2>
+      <p class="hint">只记文件名，不保存内容；点击后需要重新选择同一个文件。</p>
+      <ul class="recent-list" id="recentList"></ul>
+      <p class="recent-status" id="recentStatus" role="status"></p>
+    </section>
+
+    <input type="file" id="recentInput" hidden>
+  </div>
+
+  <footer>docx-ai · 纯 Node 标准库，无第三方运行时依赖</footer>
+
+  <script type="module">
+    const RECENT_KEY = 'docxai.recent.v1';
+    const MAX_BYTES = 20 * 1024 * 1024;
+
+    const section = document.getElementById('recentSection');
+    const listEl = document.getElementById('recentList');
+    const statusEl = document.getElementById('recentStatus');
+    const fileInput = document.getElementById('recentInput');
+
+    let pending = null;
+
+    function setStatus(text) {
+      if (statusEl) statusEl.textContent = text || '';
+    }
+
+    function readRecent() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+          .filter((it) => it && typeof it.name === 'string'
+            && (it.type === 'docx' || it.type === 'xlsx'))
+          .slice(0, 5);
+      } catch {
+        return [];
+      }
+    }
+
+    function rememberRecent(name, type) {
+      try {
+        const next = [{ name: String(name), type }, ...readRecent()
+          .filter((it) => !(it.name === name && it.type === type))].slice(0, 5);
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch { /* 隐私模式下忽略 */ }
+    }
+
+    function renderRecent() {
+      if (!section || !listEl) return;
+      const items = readRecent();
+      listEl.textContent = '';
+      section.hidden = items.length === 0;
+      for (const item of items) {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'recent-item';
+        btn.title = '重新选择 ' + item.name;
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = item.type;
+        const fname = document.createElement('span');
+        fname.className = 'fname';
+        fname.textContent = item.name;
+        btn.append(badge, fname);
+        btn.addEventListener('click', () => requestFile(item));
+        li.appendChild(btn);
+        listEl.appendChild(li);
+      }
+    }
+
+    function requestFile(item) {
+      if (!fileInput) return;
+      pending = item;
+      const accept = item.type === 'xlsx'
+        ? '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      fileInput.accept = accept;
+      fileInput.value = '';
+      setStatus('请重新选择「' + item.name + '」文件');
+      fileInput.click();
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => {
+          const text = String(fr.result || '');
+          const comma = text.indexOf(',');
+          resolve(comma >= 0 ? text.slice(comma + 1) : '');
+        };
+        fr.onerror = () => reject(fr.error || new Error('读取文件失败'));
+        fr.readAsDataURL(file);
+      });
+    }
+
+    async function uploadAndGo(file, type) {
+      if (!file) return;
+      const suffix = '.' + type;
+      if (!String(file.name || '').toLowerCase().endsWith(suffix)) {
+        setStatus('请选择 ' + suffix + ' 文件');
+        return;
+      }
+      if (file.size > MAX_BYTES) {
+        setStatus('文件超过 20MB，打不开');
+        return;
+      }
+      setStatus('正在打开 ' + file.name + '…');
+      try {
+        const dataBase64 = await fileToBase64(file);
+        const res = await fetch('/api/open', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ type, name: file.name, dataBase64 }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok || payload.ok !== true) {
+          throw new Error(payload.error || ('HTTP ' + res.status));
+        }
+        rememberRecent(payload.name || file.name, type);
+        location.assign(type === 'xlsx' ? '/xlsx' : '/docx');
+      } catch (err) {
+        setStatus('打开失败：' + (err && err.message ? err.message : String(err)));
+      }
+    }
+
+    if (fileInput) {
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        const type = pending ? pending.type : null;
+        if (file && type) uploadAndGo(file, type);
+      });
+    }
+
+    document.querySelectorAll('.new-blank').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const type = btn.dataset.type;
+        if (type !== 'docx' && type !== 'xlsx') return;
+        btn.disabled = true;
+        setStatus('正在新建空白…');
+        try {
+          const res = await fetch('/api/new', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ type }),
+          });
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok || payload.ok !== true) {
+            throw new Error(payload.error || ('HTTP ' + res.status));
+          }
+          const name = payload.name || (type === 'xlsx' ? '未命名.xlsx' : '未命名.docx');
+          rememberRecent(name, type);
+          location.assign(type === 'xlsx' ? '/xlsx' : '/docx');
+        } catch (err) {
+          setStatus('新建失败：' + (err && err.message ? err.message : String(err)));
+          btn.disabled = false;
+        }
+      });
+    });
+
+    renderRecent();
+  </script>
+</body>
+</html>

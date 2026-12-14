@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "docx-ai": {
+      "command": "node",
+      "args": [
+        "server/mcp.mjs"
+      ]
+    }
+  }
+}

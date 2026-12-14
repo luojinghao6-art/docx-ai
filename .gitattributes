@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.docx binary
+*.xlsx binary
+*.pdf binary
+*.png binary
+*.gif binary
+*.bcmap binary
+*.pfb binary
+*.ttf binary
+*.bat text eol=crlf
+*.sh text eol=lf

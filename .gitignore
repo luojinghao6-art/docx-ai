@@ -1,0 +1,34 @@
+# 依赖与构建产物
+node_modules/
+dist/
+_backup/
+
+# 本地会话、回写产物、个人文档
+corpus/.session/
+corpus/out.*
+corpus/roundtrip.docx
+corpus/out-image.docx
+corpus/final_lab_report.docx
+corpus/tpl_pyexp1.docx
+corpus/_test.png
+corpus/_verify*
+corpus/_gauntlet/
+corpus/_mcp_test/
+
+# 性能/基准调试脚本的原始产物之外，只保留 big.* 与生成器
+corpus/_perf/r7/
+corpus/_perf/*.err
+corpus/_perf/*.json
+corpus/_perf/*.out
+corpus/_perf/bench_*.mjs
+corpus/_perf/probe_*.mjs
+corpus/_perf/harness*.mjs
+
+# 测试本机状态
+test/.perf-baseline.json
+
+# 本地日志与截图
+_*.txt
+_*.log
+shot-*.png
+repro.xlsx

@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>表格 · docx-ai</title>
+  <link rel="stylesheet" href="/web/style-common.css">
+  <style>
+    :root {
+      --bg: #eef1f5;
+      --panel: #ffffff;
+      --line: #d8dde5;
+      --ink: #1f2933;
+      --muted: #5c6773;
+      --accent: #2563eb;
+      --accent-soft: #e8f0fe;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.45 -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      overflow: hidden;
+    }
+    .toolbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 48px;
+      padding: 0 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      min-height: 48px;
+    }
+    .back {
+      flex: 0 0 auto;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .back:hover { color: var(--accent); }
+    .demo-banner {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: #fdecec;
+      border-bottom: 1px solid #f5b5b5;
+      color: #b42318;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .demo-banner[hidden] { display: none; }
+    .formatbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 40px;
+      padding: 0 10px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .formatbar::-webkit-scrollbar { display: none; }
+    .fbtn {
+      min-width: 28px;
+      height: 28px;
+      padding: 0 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 5px;
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 1;
+    }
+    .fbtn:hover { background: #eef2f7; }
+    .fbtn.active {
+      background: var(--accent-soft);
+      border-color: #c7d8fb;
+      color: var(--accent);
+    }
+    .fbtn svg { width: 16px; height: 16px; display: block; }
+    .fbtn b { font-weight: 800; }
+    .fbtn i { font-style: italic; font-family: Georgia, serif; }
+    .fbsep {
+      flex: 0 0 auto;
+      width: 1px;
+      height: 20px;
+      background: var(--line);
+      margin: 0 4px;
+    }
+    .fb-label {
+      flex: 0 0 auto;
+      color: var(--muted);
+      font-size: 11px;
+      padding: 0 2px;
+    }
+    .color-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 2px;
+    }
+    .color-wrap input[type="color"] {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .color-wrap .clear {
+      min-width: 16px;
+      height: 22px;
+      padding: 0 2px;
+      font-size: 11px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+    }
+    .numfmt {
+      height: 28px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: #f8fafc;
+      color: var(--ink);
+      font: inherit;
+      font-size: 12px;
+      padding: 0 4px;
+    }
+    .menu-wrap { position: relative; flex: 0 0 auto; }
+    .dropdown {
+      position: absolute;
+      top: 32px;
+      left: 0;
+      z-index: 30;
+      min-width: 180px;
+      padding: 4px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, .16);
+    }
+    .dropdown[hidden] { display: none; }
+    .dropdown button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      font-size: 13px;
+    }
+    .dropdown button:hover { background: #f1f5f9; }
+    .dropdown .menu-title {
+      padding: 6px 10px 3px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    #xlsxCtxMenu {
+      position: fixed;
+      z-index: 9998;
+      min-width: 160px;
+      padding: 4px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, .2);
+    }
+    #xlsxCtxMenu[hidden] { display: none; }
+    #xlsxCtxMenu button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      font-size: 13px;
+    }
+    #xlsxCtxMenu button:hover { background: #f1f5f9; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      max-width: 210px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .brand .mark {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      background: #1f7a4d;
+      color: #fff;
+      font-size: 13px;
+    }
+    .brand .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 13px;
+    }
+    .tabs {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px 0;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      flex: 0 0 auto;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab:hover { background: #f3f6fa; color: var(--ink); }
+    .tab.active {
+      background: var(--accent-soft);
+      border-color: #c7d8fb;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .zoom {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #f8fafc;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 5px 11px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: #eef2f7; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .55; cursor: default; }
+    .zoom button {
+      border: 0;
+      background: transparent;
+      padding: 3px 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .zoom button.active {
+      background: #fff;
+      color: var(--accent);
+      box-shadow: 0 0 0 1px #c7d8fb inset;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      min-width: 64px;
+    }
+    button.primary:hover { background: #1d4ed8; }
+    .formula-bar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      min-height: 36px;
+    }
+    .cell-ref {
+      flex: 0 0 72px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+      overflow: hidden;
+      white-space: nowrap;
+      border-right: 1px solid var(--line);
+      font: 12px/1 ui-monospace, Consolas, "Courier New", monospace;
+      color: var(--muted);
+    }
+    .fx {
+      flex: 0 0 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-right: 1px solid var(--line);
+      color: var(--muted);
+      font: italic 13px/1 Georgia, serif;
+    }
+    .formula-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      padding: 6px 10px;
+      color: var(--ink);
+      font: 13px/1.4 ui-monospace, Consolas, "Microsoft YaHei", monospace;
+    }
+    .formula-input:focus { background: #fbfdff; }
+    .formula-input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .formula-input.live { color: var(--accent); }
+    .stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+      background: #fff;
+    }
+    #grid {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: cell;
+      touch-action: none;
+    }
+    .stage.drop-active {
+      outline: 3px dashed var(--accent);
+      outline-offset: -8px;
+    }
+    .stage.drop-active::after {
+      content: "松开以打开 .xlsx";
+      position: absolute;
+      inset: 0;
+      z-index: 7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      color: var(--accent);
+      font-weight: 600;
+      background: rgba(37, 99, 235, .06);
+    }
+    .loading {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(238, 241, 245, 0.92);
+      color: var(--muted);
+      font-size: 13px;
+      z-index: 5;
+    }
+    .loading[hidden] { display: none; }
+    .statusbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 4px 12px;
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 26px;
+    }
+    #selInfo {
+      font-family: ui-monospace, Consolas, "Courier New", monospace;
+      color: var(--ink);
+      min-width: 70px;
+    }
+    #status {
+      margin-left: auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 55vw;
+    }
+    .hint { opacity: .8; }
+    .page-hint {
+      flex: 0 0 auto;
+      padding: 5px 16px;
+      background: #f6f8fa;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      user-select: none;
+    }
+    .page-foot {
+      flex: 0 0 auto;
+      padding: 4px 16px;
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      user-select: none;
+    }
+    @media (max-width: 760px) {
+      .brand { max-width: 120px; }
+      .hint { display: none; }
+      .cell-ref { flex-basis: 58px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <a class="back" href="/">← 工作台</a>
+    <div class="brand">
+      <span class="mark">表</span>
+      <span class="name" id="docTitle">sample1.xlsx</span>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="工作表"></nav>
+    <button type="button" id="openBtn" title="打开 .xlsx">打开</button>
+    <button type="button" id="downloadBtn" title="下载 .xlsx">下载</button>
+    <input type="file" id="openInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    <div class="zoom" role="group" aria-label="缩放">
+      <button type="button" data-zoom="0.8">80%</button>
+      <button type="button" data-zoom="1" class="active">100%</button>
+      <button type="button" data-zoom="1.2">120%</button>
+    </div>
+    <button type="button" id="saveBtn" class="primary" title="保存 (Ctrl+S)">保存</button>
+  </header>
+
+  <div class="demo-banner" id="demoBanner" hidden>演示数据 · 只读</div>
+
+  <div class="formatbar" role="toolbar" aria-label="单元格格式">
+    <button type="button" id="fmtBold" class="fbtn" title="加粗" aria-pressed="false"><b>B</b></button>
+    <button type="button" id="fmtItalic" class="fbtn" title="斜体" aria-pressed="false"><i>I</i></button>
+    <span class="fbsep"></span>
+    <button type="button" id="fmtAlignLeft" class="fbtn" title="左对齐" aria-pressed="false">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 3h12M2 8h8M2 13h10"/></svg>
+    </button>
+    <button type="button" id="fmtAlignCenter" class="fbtn" title="居中" aria-pressed="false">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 3h12M4 8h8M3 13h10"/></svg>
+    </button>
+    <button type="button" id="fmtAlignRight" class="fbtn" title="右对齐" aria-pressed="false">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 3h12M6 8h8M4 13h10"/></svg>
+    </button>
+    <span class="fbsep"></span>
+    <button type="button" id="fmtBorderOuter" class="fbtn" title="外框" aria-pressed="false">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1"/></svg>
+    </button>
+    <button type="button" id="fmtBorderAll" class="fbtn" title="全部边框" aria-pressed="false">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="1"/><path d="M8 2.5v11M2.5 8h11"/></svg>
+    </button>
+    <span class="fbsep"></span>
+    <span class="fb-label">填充</span>
+    <span class="color-wrap">
+      <input type="color" id="fmtFill" value="#fff3cd" title="填充色">
+      <button type="button" class="clear" id="fmtFillClear" title="清除填充">✕</button>
+    </span>
+    <span class="fb-label">字色</span>
+    <span class="color-wrap">
+      <input type="color" id="fmtFontColor" value="#1f2430" title="字体颜色">
+      <button type="button" class="clear" id="fmtFontClear" title="清除字体颜色">✕</button>
+    </span>
+    <span class="fbsep"></span>
+    <label class="fb-label" for="fmtNum">数字</label>
+    <select id="fmtNum" class="numfmt" title="数字格式">
+      <option value="">常规</option>
+      <option value="#,##0">千分位</option>
+      <option value="0.0%">百分比</option>
+      <option value="0.00">两位小数</option>
+    </select>
+    <span class="fbsep"></span>
+    <button type="button" id="insertRowBtn" class="fbtn" title="在活动格上方插入行">＋行</button>
+    <button type="button" id="insertColBtn" class="fbtn" title="在活动格左侧插入列">＋列</button>
+    <span class="fbsep"></span>
+    <div class="menu-wrap">
+      <button type="button" id="viewBtn" class="fbtn" title="视图菜单" aria-expanded="false">视图 ▾</button>
+      <div id="viewMenu" class="dropdown" hidden>
+        <div class="menu-title">冻结窗格</div>
+        <button type="button" id="freezeRowBtn">冻结到当前行</button>
+        <button type="button" id="freezeColBtn">冻结到当前列</button>
+        <button type="button" id="freezeNoneBtn">取消冻结</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="xlsxCtxMenu" role="menu" hidden></div>
+
+  <div class="formula-bar">
+    <div class="cell-ref" id="cellRef">A1</div>
+    <div class="fx">fx</div>
+    <input id="formulaInput" class="formula-input" type="text"
+           spellcheck="false" autocomplete="off" autocapitalize="off"
+           aria-label="公式栏" placeholder="输入值，或以 = 开头的公式">
+  </div>
+
+  <main class="stage" id="stage">
+    <canvas id="grid" aria-hidden="true"></canvas>
+    <div id="xlsxSr" class="sr-only" role="region" aria-label="工作表内容"></div>
+    <div class="loading" id="loading">正在加载表格…</div>
+    <div class="error-layer" id="loadError" hidden>
+      <div class="error-box">
+        <p class="error-title">表格加载失败</p>
+        <p class="error-reason" id="loadErrorText"></p>
+        <div class="error-actions">
+          <button type="button" id="retryLoad">重试</button>
+          <button type="button" id="demoLoad">用演示数据打开</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="statusbar">
+    <span id="selInfo">A1</span>
+    <span class="hint">双击编辑 · Enter 下移 · Tab 右移 · Ctrl+C/V 复制粘贴区域</span>
+    <span id="status">就绪</span>
+  </footer>
+
+  <footer class="page-foot">MCP：AI 可直接读写这份文档</footer>
+
+  <script type="module" src="/xlsx-app.mjs"></script>
+</body>
+</html>
